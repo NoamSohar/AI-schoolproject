@@ -1,0 +1,1119 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F5F8F7">
+  <title>מי בתמונה?</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&amp;display=swap">
+  <style>
+    :root {
+      color-scheme: light;
+      --background: #F5F8F7;
+      --paper: #FFFFFF;
+      --ink: #132B2A;
+      --teal: #087C70;
+      --warning: #7C4507;
+      --muted: color-mix(in srgb, var(--ink) 70%, var(--paper));
+      --line: color-mix(in srgb, var(--teal) 17%, var(--paper));
+      --tint: color-mix(in srgb, var(--teal) 8%, var(--paper));
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    [hidden], #error-box { display: none !important; }
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--ink);
+      font: 400 16px/1.5 Heebo, Arial, sans-serif;
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .48; }
+    :focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
+    h1, h2, p, figure { margin: 0; }
+    h2 { font-size: 22px; line-height: 1.25; }
+    small { font-size: 14px; }
+    svg.icon { width: 20px; height: 20px; flex: 0 0 auto; }
+    .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+    .app {
+      width: min(100%, 480px);
+      margin-inline: auto;
+      padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    }
+    .topbar, .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar { min-height: 56px; margin-bottom: 22px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-mark, .status-icon {
+      display: grid; place-items: center; flex: 0 0 auto;
+      color: var(--teal); background: var(--tint); border: 1px solid var(--line);
+    }
+    .brand-mark { width: 42px; height: 42px; border-radius: 13px; }
+    .brand-mark .icon { width: 23px; height: 23px; }
+    .brand-title { font-size: 22px; font-weight: 800; letter-spacing: -.04em; line-height: 1.15; }
+    .section-head { margin-bottom: 12px; }
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      min-width: 48px;
+      padding: 8px 14px;
+      border: 1px solid transparent;
+      border-radius: 13px;
+      background: transparent;
+      color: var(--ink);
+      font-weight: 600;
+      text-align: center;
+    }
+    .button.primary {
+      background: var(--teal); color: var(--paper);
+      font-size: 17px; min-height: 54px;
+    }
+    .button.secondary { background: var(--paper); border-color: var(--line); color: var(--teal); }
+    .button.quiet { color: var(--teal); }
+    .button.danger { color: var(--warning); }
+    .button.icon-button { padding: 8px; }
+    .wide { width: 100%; }
+    .viewfinder {
+      isolation: isolate;
+      display: grid;
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: var(--paper);
+      box-shadow: 0 10px 32px #132b2a0b;
+    }
+    .viewfinder video, .viewfinder .demo-view {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      object-position: center;
+    }
+    .guide {
+      position: absolute; inset: 14%; z-index: 1;
+      pointer-events: none;
+      background:
+        linear-gradient(var(--guide, var(--teal)),var(--guide, var(--teal))) right top/24px 2px,
+        linear-gradient(var(--guide, var(--teal)),var(--guide, var(--teal))) right top/2px 24px,
+        linear-gradient(var(--guide, var(--teal)),var(--guide, var(--teal))) left top/24px 2px,
+        linear-gradient(var(--guide, var(--teal)),var(--guide, var(--teal))) left top/2px 24px,
+        linear-gradient(var(--guide, var(--teal)),var(--guide, var(--teal))) right bottom/24px 2px,
+        linear-gradient(var(--guide, var(--teal)),var(--guide, var(--teal))) right bottom/2px 24px,
+        linear-gradient(var(--guide, var(--teal)),var(--guide, var(--teal))) left bottom/24px 2px,
+        linear-gradient(var(--guide, var(--teal)),var(--guide, var(--teal))) left bottom/2px 24px;
+      background-repeat: no-repeat;
+    }
+    .viewfinder[data-live="true"] .guide { --guide: #fff; filter: drop-shadow(0 1px 3px #132b2a99); }
+    .status-panel {
+      place-self: center;
+      z-index: 2;
+      display: grid;
+      justify-items: center;
+      gap: 10px;
+      width: min(100%, 320px);
+      padding: 18px;
+      text-align: center;
+    }
+    .status-icon { width: 52px; height: 52px; border-radius: 17px; }
+    .status-panel p, .muted { color: var(--muted); }
+    .viewfinder[data-live="true"] .status-panel {
+      width: min(calc(100% - 28px), 300px);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fffffff0;
+    }
+    .spinner {
+      display: inline-block;
+      width: 21px; height: 21px;
+      border: 2px solid var(--line); border-top-color: var(--teal);
+      border-radius: 50%; animation: spin .85s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+    .tech { width: 100%; font-size: 14px; color: var(--muted); }
+    .tech pre { overflow: auto; max-height: 56px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0; }
+    .camera-tools { display: flex; align-items: stretch; gap: 8px; margin-top: 14px; }
+    .segments {
+      display: grid; grid-template-columns: 1fr 1fr; flex: 1; gap: 2px;
+      padding: 3px; border-radius: 14px; border: 1px solid var(--line);
+      background: var(--tint);
+    }
+    .segments .button { border-radius: 10px; min-height: 48px; padding: 5px 7px; font-size: 15px; }
+    .segments .button[aria-pressed="true"] {
+      color: var(--teal); background: var(--paper); border-color: var(--line);
+      box-shadow: 0 1px 2px #132b2a0a;
+    }
+    .camera-caption { font-size: 14px; min-height: 22px; margin: 8px 1px 12px; color: var(--muted); }
+    .stack, .camera-actions { display: grid; gap: 9px; }
+    .secondary-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .secondary-row > .button { flex: 1 0 auto; }
+    .utility {
+      display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between;
+      margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--line);
+    }
+    .switch { display: inline-flex; align-items: center; gap: 9px; min-height: 48px; cursor: pointer; font-size: 14px; }
+    .switch input { accent-color: var(--teal); width: 18px; height: 18px; }
+    .card {
+      background: var(--paper); border: 1px solid var(--line);
+      border-radius: var(--radius); padding: 16px; box-shadow: 0 4px 20px #132b2a07;
+    }
+    .result { display: flex; align-items: center; gap: 16px; }
+    .result-photo {
+      display: block; flex: 0 0 auto; width: min(36%, 140px);
+      aspect-ratio: 1; object-fit: cover; border-radius: 13px;
+      background: var(--tint);
+    }
+    .result-info { flex: 1; min-width: 0; }
+    .result-name { display: block; text-align: right; font-size: clamp(29px, 8vw, 42px); font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+    .score { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; color: var(--teal); font-size: 14px; }
+    .score strong { font-size: 20px; }
+    .score bdi, .probability-table td:last-child { font-variant-numeric: tabular-nums; }
+    .warning { color: var(--warning); background: #7c45070c; border: 1px solid #7c45072c; }
+    .message {
+      display: flex; gap: 8px; align-items: center;
+      border-radius: 12px; padding: 10px 12px; font-size: 14px;
+    }
+    .notice { background: var(--tint); color: var(--teal); }
+    .probability-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .probability-table th, .probability-table td { text-align: start; padding: 8px 2px; border-bottom: 1px solid var(--line); }
+    .probability-table th:last-child, .probability-table td:last-child { text-align: end; }
+    .probability-table tr:last-child td { border-bottom: 0; }
+    .history-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 9px; }
+    .history-item {
+      width: 100%; display: flex; text-align: start; align-items: center; justify-content: space-between;
+      gap: 10px; background: var(--paper); color: var(--ink); border: 1px solid var(--line);
+      border-radius: var(--radius); padding: 10px;
+    }
+    .history-item img { width: 59px; height: 59px; object-fit: cover; border-radius: 10px; background: var(--tint); }
+    .item-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .item-info > * { display: block; }
+    .empty { display: grid; text-align: center; justify-items: center; gap: 10px; padding: 25px 16px; }
+    dialog {
+      width: min(calc(100% - 32px), 365px); padding: 20px;
+      color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius);
+    }
+    dialog::backdrop { background: #132b2a66; }
+    @media (max-width: 350px) {
+      .button { padding-inline: 9px; }
+      .topbar { margin-bottom: 14px; }
+      .viewfinder { border-radius: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3"/></symbol>
+      <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M5 14v5h14v-5M12 15V4m-4 4 4-4 4 4"/></symbol>
+      <symbol id="i-switch" viewBox="0 0 24 24"><path d="M3 10a9 9 0 0 1 16-4l2 2m0-5v5h-5M21 14a9 9 0 0 1-16 4l-2-2m0 5v-5h5"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></symbol>
+      <symbol id="i-save" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4V4Z"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M5 16v4h14v-4M12 4v11m-4-4 4 4 4-4"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark"><svg class="icon" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-camera"/></svg></span>
+        <h1 class="brand-title">מי בתמונה?</h1>
+      </div>
+      <button class="button secondary" type="button" data-action="history"><svg class="icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-history"/></svg>היסטוריה</button>
+    </header>
+
+    <main>
+      <section id="camera-screen" aria-labelledby="camera-heading">
+        <div class="section-head"><h2 id="camera-heading">מצלמה</h2><span id="demo-label" class="message notice" hidden>מצב הדגמה</span></div>
+        <div id="viewfinder" class="viewfinder">
+          <video id="camera" autoplay muted playsinline aria-label="עינית המצלמה" hidden></video>
+          <img class="demo-view" id="demo-view" alt="איור לדוגמה" hidden>
+          <div class="guide" aria-hidden="true"></div>
+          <div class="status-panel" id="status-panel" role="status">
+            <span class="status-icon">
+              <span class="spinner" id="model-spinner" aria-hidden="true"></span>
+              <svg id="status-icon" class="icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><use href="#i-camera"/></svg>
+            </span>
+            <strong id="status-title">טוען את המודל…</strong>
+            <p id="status-description">הטעינה הראשונה עשויה לקחת זמן.</p>
+            <details id="error-details" class="tech" hidden><summary>פרטי השגיאה</summary><pre dir="ltr" id="error-text"></pre></details>
+          </div>
+        </div>
+
+        <div class="camera-tools" id="camera-tools">
+          <div class="segments" role="group" aria-label="מצב צילום">
+            <button class="button" type="button" id="manual-mode" data-action="manual" aria-pressed="true" disabled>לחיצה</button>
+            <button class="button" type="button" id="auto-mode" data-action="auto" aria-pressed="false" disabled>אוטומטי</button>
+          </div>
+          <button class="button secondary icon-button" type="button" id="switch-camera" data-action="switch-camera" aria-label="החלפת מצלמה" disabled><svg class="icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-switch"/></svg></button>
+        </div>
+        <p id="camera-caption" class="camera-caption" role="status"></p>
+        <div class="camera-actions">
+          <button class="button primary wide" type="button" id="primary-action" data-action="capture" disabled><svg class="icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-camera"/></svg><span>צלם</span></button>
+          <button class="button quiet wide" type="button" id="pick-image" data-action="pick" disabled><svg class="icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-upload"/></svg>בחר תמונה</button>
+          <input type="file" accept="image/*" id="image-input" hidden>
+        </div>
+        <div class="utility">
+          <label class="switch"><input type="checkbox" id="test-mode">מצב בדיקה</label>
+          <button class="button quiet" type="button" id="demo-action" data-action="demo">מצב הדגמה</button>
+        </div>
+      </section>
+
+      <section id="result-screen" aria-labelledby="result-heading" hidden>
+        <div class="section-head"><h2 id="result-heading">תוצאה</h2><button class="button quiet" type="button" id="result-back" data-action="back">חזרה</button></div>
+        <div class="stack">
+          <div class="card result">
+            <img id="result-photo" class="result-photo" alt="התמונה שנבדקה">
+            <div class="result-info">
+              <small id="result-kind" class="muted">השם המוצע</small>
+              <bdi id="result-name" class="result-name">–</bdi>
+              <p class="score"><strong><bdi id="result-confidence">–</bdi></strong> ביטחון המודל</p>
+            </div>
+          </div>
+          <p class="message warning" id="confidence-warning" hidden><svg class="icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><use href="#i-alert"/></svg>המודל לא בטוח. אפשר לנסות לצלם שוב.</p>
+          <label class="switch"><input type="checkbox" id="result-test-mode">מצב בדיקה</label>
+          <div class="card" id="probabilities" hidden>
+            <table class="probability-table">
+              <thead><tr><th scope="col">שם</th><th scope="col">הסתברות</th></tr></thead>
+              <tbody id="probability-rows"></tbody>
+            </table>
+          </div>
+          <button class="button primary wide" type="button" data-action="retake">צלם שוב</button>
+          <div class="secondary-row">
+            <button class="button secondary" type="button" id="save-history" data-action="save"><svg class="icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-save"/></svg><span>שמור להיסטוריה</span></button>
+            <button class="button secondary" type="button" data-action="download"><svg class="icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-download"/></svg>שמור למכשיר</button>
+          </div>
+          <button class="button danger" type="button" id="remove-history" data-action="confirm-delete" hidden>הסר מההיסטוריה</button>
+        </div>
+      </section>
+
+      <section id="history-screen" aria-labelledby="history-heading" hidden>
+        <div class="section-head"><h2 id="history-heading">היסטוריה</h2><button class="button quiet" type="button" data-action="back">חזרה</button></div>
+        <p id="history-loading" class="message notice" role="status" hidden>טוען את ההיסטוריה…</p>
+        <ul id="history-list" class="history-list"></ul>
+        <div id="history-empty" class="card empty">
+          <span class="status-icon"><svg class="icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-history"/></svg></span>
+          <strong>עדיין אין תמונות שמורות</strong>
+          <button class="button secondary" type="button" data-action="retake">חזרה למצלמה</button>
+        </div>
+      </section>
+
+      <p id="notice" class="message notice" role="status" style="margin-top:12px" hidden></p>
+    </main>
+  </div>
+
+  <dialog id="delete-dialog" aria-labelledby="delete-title">
+    <div class="stack">
+      <h2 id="delete-title">להסיר את התמונה מההיסטוריה?</h2>
+      <div class="secondary-row">
+        <button class="button secondary" type="button" data-action="cancel-delete">ביטול</button>
+        <button class="button danger" type="button" data-action="delete">הסר תמונה</button>
+      </div>
+    </div>
+  </dialog>
+
+<!-- ============ FIXED TECHNICAL BLOCK (tested): copy as is ============ -->
+<script type="importmap">
+{ "imports": {
+  "@litertjs/core": "https://cdn.jsdelivr.net/npm/@litertjs/core@2.6.0/dist/index.js",
+  "@litertjs/wasm-utils": "https://cdn.jsdelivr.net/npm/@litertjs/wasm-utils@2.6.0/dist/index.js"
+} }
+</script>
+<script type="module">
+import { loadLiteRt, loadAndCompile, Tensor } from "@litertjs/core";
+
+let engine = null, model = null, labels = [], SIZE = 160;
+
+// Loads the engine (about 11 MB, once) and the two files that sit next to index.html.
+async function loadModel(modelUrl = "model.tflite", labelsUrl = "labels.json") {
+  engine = engine || loadLiteRt("https://cdn.jsdelivr.net/npm/@litertjs/core@2.6.0/wasm/");
+  await engine;                                                      // the engine loads only once
+  model = await loadAndCompile(modelUrl, { accelerator: "wasm" });
+  const shape = Array.from(model.getInputDetails()[0].shape);       // e.g. [1, 160, 160, 3]
+  if (shape[0] !== 1) throw new Error("model.tflite has input " + JSON.stringify(shape) + "; export it again with the export cell (batch of 1)");
+  SIZE = shape[1];
+  labels = (await (await fetch(labelsUrl)).json()).labels;
+  return labels;
+}
+
+// source: <video> (live camera), <img> or <canvas>. Returns [{label, prob}], highest first.
+async function predict(source) {
+  const w = source.videoWidth || source.naturalWidth || source.width;
+  const h = source.videoHeight || source.naturalHeight || source.height;
+  if (!model) throw new Error("call loadModel() first");
+  if (!w || !h) throw new Error("the image or the camera is not ready yet");
+  const side = Math.min(w, h);                                       // CONTRACT 1: the center square, never stretched
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = SIZE;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(source, (w - side) / 2, (h - side) / 2, side, side, 0, 0, SIZE, SIZE);
+  const rgba = ctx.getImageData(0, 0, SIZE, SIZE).data;
+  const x = new Float32Array(SIZE * SIZE * 3);                       // CONTRACT 2: RGB 0-255, NO division by 255
+  for (let i = 0, j = 0; i < rgba.length; i += 4) { x[j++] = rgba[i]; x[j++] = rgba[i + 1]; x[j++] = rgba[i + 2]; }
+  const input = new Tensor(x, [1, SIZE, SIZE, 3]);
+  const outputs = await model.run(input);
+  const probs = Array.from(outputs[0].toTypedArray());
+  input.delete(); outputs.forEach(t => t.delete());
+  return probs.map((p, i) => ({ label: labels[i], prob: p }))       // CONTRACT 3: the order of labels.json
+              .sort((a, b) => b.prob - a.prob);
+}
+
+// Starts the camera in a <video>. facing: "user" (front) or "environment" (back).
+async function startCamera(video, facing = "user") {
+  if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
+  video.srcObject = await navigator.mediaDevices.getUserMedia({ audio: false,
+    video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 1280 } } });
+  video.muted = true; video.playsInline = true; video.setAttribute("playsinline", "");
+  await video.play();
+}
+
+// Phones have no console: show every error on the screen.
+function showError(msg) {
+  let box = document.getElementById("error-box");
+  if (!box) { box = document.createElement("pre"); box.id = "error-box";
+    box.style.cssText = "position:fixed;bottom:0;left:0;right:0;max-height:40%;overflow:auto;margin:0;padding:8px;background:#b00020;color:#fff;font:12px monospace;direction:ltr;z-index:9999";
+    document.body.appendChild(box); }
+  box.textContent += String(msg) + "\n";
+}
+window.addEventListener("error", e => showError(e.message));
+window.addEventListener("unhandledrejection", e => showError(e.reason && (e.reason.stack || e.reason.message) || e.reason));
+
+window.FaceApp = { loadModel, predict, startCamera, showError };
+window.dispatchEvent(new Event("faceapp-ready"));
+</script>
+<!-- ============ END OF FIXED TECHNICAL BLOCK ============ -->
+
+<script type="module">
+const byId = id => document.getElementById(id);
+const video = byId("camera");
+const fileInput = byId("image-input");
+const testMode = byId("test-mode");
+const screens = Object.fromEntries(["camera", "result", "history"].map(name => [name, byId(name + "-screen")]));
+const state = {
+  screen: "camera",
+  model: "loading",
+  camera: "idle",
+  facing: "user",
+  mode: "manual",
+  demo: false,
+  demoRuns: 0,
+  busy: false,
+  loading: false,
+  cameraTask: null,
+  cameraGeneration: 0,
+  error: null,
+  api: null,
+  labels: ["ido", "ilay", "lior", "millie", "noa"],
+  result: null,
+  resultUrl: "",
+  historyBack: { screen: "camera", result: null, resultBack: "camera" },
+  pendingImage: "",
+  demoImage: "",
+  resultBack: "camera",
+};
+const confidenceThreshold = .70;
+const percentage = new Intl.NumberFormat("he", { style: "percent", maximumFractionDigits: 1 });
+
+function notify(message = "", warning = false) {
+  const notice = byId("notice");
+  notice.textContent = message;
+  notice.hidden = !message;
+  notice.classList.toggle("notice", !warning);
+  notice.classList.toggle("warning", warning);
+}
+
+function setStatus(title, description, { loading = false, error = null } = {}) {
+  byId("status-panel").hidden = !title;
+  byId("status-title").textContent = title;
+  byId("status-description").textContent = description;
+  byId("model-spinner").hidden = !loading;
+  byId("status-icon").hidden = loading;
+  byId("error-details").hidden = !error;
+  byId("error-text").textContent = error?.message || String(error || "");
+  if (!error) byId("error-details").open = false;
+}
+
+function photoError(error) {
+  if (error?.name === "NotAllowedError") return "כדי לצלם, אפשרו גישה למצלמה בהגדרות האתר.";
+  if (error?.name === "NotFoundError") return "לא נמצאה מצלמה זמינה במכשיר הזה.";
+  if (error?.name === "NotReadableError") return "המצלמה אינה זמינה כרגע. בדקו אם היא פתוחה באפליקציה אחרת.";
+  if (!navigator.mediaDevices) return "המצלמה זמינה בקישור מאובטח. אפשר לבחור תמונה מהמכשיר.";
+  return "לא הצלחנו להפעיל את המצלמה. אפשר לנסות שוב או לבחור תמונה.";
+}
+
+function describeCamera() {
+  if (state.busy) return ["מזהה…", "התוצאה תופיע כשהבדיקה תסתיים.", { loading: true }];
+  if (state.demo) return ["", ""];
+  if (state.model === "loading") return ["טוען את המודל…", "הטעינה הראשונה עשויה לקחת זמן.", { loading: true }];
+  if (state.model === "failed") return [
+    "טעינת המודל נכשלה",
+    location.protocol === "file:" ? "פתחו את האפליקציה מקישור באתר, או עברו למצב הדגמה." : "אפשר לנסות לטעון שוב או לעבור למצב הדגמה.",
+    { error: state.error },
+  ];
+  if (state.camera === "starting") return ["פותח את המצלמה…", "אם הדפדפן מבקש הרשאה, בחרו לאפשר.", { loading: true }];
+  if (state.camera === "failed") return ["המצלמה אינה זמינה", photoError(state.error), { error: state.error }];
+  if (state.camera === "ready") return ["", ""];
+  return ["המצלמה סגורה", "הפעילו את המצלמה או בחרו תמונה מהמכשיר."];
+}
+
+function renderCamera() {
+  const live = state.camera === "ready" && !state.demo;
+  const primary = byId("primary-action");
+  const picking = !state.busy && (state.demo || state.model === "ready");
+  const initial = state.model === "loading" && !state.demo;
+  const starting = state.camera === "starting" && !state.demo;
+
+  video.hidden = !live || Boolean(state.pendingImage);
+  byId("viewfinder").dataset.live = String(live || Boolean(state.pendingImage));
+  byId("demo-label").hidden = !state.demo;
+  const viewer = byId("demo-view");
+  const visibleImage = state.pendingImage || (state.demo ? state.demoImage : "");
+  viewer.hidden = !visibleImage;
+  if (visibleImage && viewer.getAttribute("src") !== visibleImage) viewer.src = visibleImage;
+  viewer.alt = state.pendingImage ? "התמונה שנבחרה לזיהוי" : "איור לדוגמה";
+  byId("camera-tools").hidden = initial || (state.model === "failed" && !state.demo);
+  byId("manual-mode").setAttribute("aria-pressed", String(state.mode === "manual"));
+  byId("auto-mode").setAttribute("aria-pressed", String(state.mode === "auto"));
+  byId("manual-mode").disabled = state.busy || (!state.demo && !live);
+  byId("auto-mode").disabled = state.busy || (!state.demo && !live);
+  byId("switch-camera").disabled = !live || state.busy;
+  byId("switch-camera").setAttribute("aria-label", state.facing === "user" ? "מעבר למצלמה אחורית" : "מעבר למצלמה קדמית");
+  byId("pick-image").disabled = !picking;
+  byId("demo-action").disabled = state.busy;
+  byId("demo-action").textContent = state.demo ? "יציאה מהדגמה" : "מצב הדגמה";
+
+  primary.disabled = state.busy || initial || starting;
+  if (state.busy) primary.querySelector("span").textContent = "מזהה…";
+  else if (state.demo || live) primary.querySelector("span").textContent = "צלם";
+  else if (state.model === "failed") primary.querySelector("span").textContent = "נסה לטעון שוב";
+  else if (initial) primary.querySelector("span").textContent = "טוען…";
+  else primary.querySelector("span").textContent = starting ? "פותח את המצלמה…" : "הפעל מצלמה";
+
+  byId("camera-caption").textContent = state.demo ? "הדגמה עם תוצאות מדומות." :
+    live ? (state.mode === "auto" ? "הכניסו פנים למסגרת והחזיקו לרגע." : "מקמו את האדם בתוך המסגרת ולחצו על ״צלם״.") : "";
+  setStatus(...describeCamera());
+}
+
+function showScreen(name) {
+  if (name !== "camera") stopCamera();
+  if (name !== "history") releaseHistoryPhotos();
+  state.screen = name;
+  for (const [key, section] of Object.entries(screens)) section.hidden = name !== key;
+  notify();
+  if (name === "camera") renderCamera();
+  if (name === "result") renderResult();
+  if (name === "history") renderHistory();
+  window.scrollTo(0, 0);
+}
+
+function renderProbabilities() {
+  const panel = byId("probabilities");
+  panel.hidden = !testMode.checked || !state.result;
+  const tbody = byId("probability-rows");
+  tbody.replaceChildren();
+  if (panel.hidden) return;
+  for (const entry of state.result.predictions) {
+    const row = tbody.insertRow();
+    const label = document.createElement("bdi");
+    label.textContent = entry.label;
+    row.insertCell().append(label);
+    const probability = document.createElement("bdi");
+    probability.dir = "ltr";
+    probability.textContent = entry.prob.toFixed(4);
+    row.insertCell().append(probability);
+  }
+}
+
+function setResult(result) {
+  if (state.resultUrl) URL.revokeObjectURL(state.resultUrl);
+  state.resultUrl = result ? URL.createObjectURL(result.photo) : "";
+  state.result = result;
+}
+
+function renderResult() {
+  if (!state.result) return;
+  const top = state.result.predictions[0];
+  byId("result-photo").src = state.resultUrl;
+  byId("result-name").textContent = top.label;
+  byId("result-confidence").textContent = percentage.format(top.prob);
+  byId("result-kind").textContent = state.result.demo ? "תוצאת הדגמה" : "השם המוצע";
+  byId("confidence-warning").hidden = top.prob >= confidenceThreshold;
+  const save = byId("save-history");
+  save.disabled = saving || Boolean(state.result.id);
+  save.querySelector("span").textContent = state.result.id ? "נשמר" : saving ? "שומר…" : "שמור להיסטוריה";
+  byId("remove-history").hidden = state.resultBack !== "history";
+  renderProbabilities();
+}
+
+function waitForApi() {
+  if (window.FaceApp) return Promise.resolve(window.FaceApp);
+  return new Promise((resolve, reject) => {
+    const script = document.querySelector('script[type="module"]');
+    const cleanup = () => {
+      clearTimeout(timer);
+      window.removeEventListener("faceapp-ready", ready);
+      script.removeEventListener("error", failed);
+    };
+    const ready = () => {
+      cleanup();
+      resolve(window.FaceApp);
+    };
+    const failed = () => {
+      cleanup();
+      reject(new Error("מנוע הזיהוי לא נטען. בדקו את החיבור לרשת."));
+    };
+    const timer = setTimeout(failed, 20000);
+    window.addEventListener("faceapp-ready", ready, { once: true });
+    script.addEventListener("error", failed, { once: true });
+  });
+}
+
+async function loadModel() {
+  if (state.loading || state.model === "ready") return;
+  state.loading = true;
+  state.model = "loading";
+  state.error = null;
+  renderCamera();
+  try {
+    if (location.protocol === "file:") throw new Error("יש לפתוח את האפליקציה דרך שרת אינטרנט.");
+    state.api = await waitForApi();
+    const labels = await state.api.loadModel();
+    if (!Array.isArray(labels) || !labels.length) throw new Error("קובץ התוויות חסר או לא תקין.");
+    state.labels = labels;
+    state.model = "ready";
+  } catch (error) {
+    state.error = error;
+    state.model = "failed";
+  } finally {
+    state.loading = false;
+    renderCamera();
+  }
+  if (state.model === "ready" && state.screen === "camera" && !state.demo) await startCamera();
+}
+
+function releaseVideo() {
+  video.srcObject?.getTracks().forEach(track => track.stop());
+  video.srcObject = null;
+}
+
+function stopCamera() {
+  stopAutomatic();
+  state.cameraGeneration++;
+  releaseVideo();
+  state.camera = "idle";
+}
+
+async function startCamera() {
+  if (state.demo || state.screen !== "camera" || state.model !== "ready" || document.hidden) return;
+  if (state.cameraTask) {
+    await state.cameraTask.catch(() => {});
+    if (state.camera === "idle") return startCamera();
+    return;
+  }
+  const generation = ++state.cameraGeneration;
+  state.camera = "starting";
+  state.error = null;
+  renderCamera();
+  state.cameraTask = Promise.resolve().then(() => {
+    if (!navigator.mediaDevices) throw new Error("נדרש קישור מאובטח כדי לפתוח מצלמה.");
+    return state.api.startCamera(video, state.facing);
+  });
+  try {
+    await state.cameraTask;
+    if (generation === state.cameraGeneration) state.camera = "ready";
+    else releaseVideo();
+  } catch (error) {
+    releaseVideo();
+    if (generation === state.cameraGeneration) {
+      state.camera = "failed";
+      state.error = error;
+    }
+  } finally {
+    state.cameraTask = null;
+    renderCamera();
+    if (state.camera === "ready" && state.mode === "auto") void startAutomatic();
+  }
+}
+
+function demoCanvas() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 440;
+  const context = canvas.getContext("2d");
+  const backdrop = context.createLinearGradient(0, 0, 440, 440);
+  backdrop.addColorStop(0, "#e4f1ee");
+  backdrop.addColorStop(1, "#b9dbd4");
+  context.fillStyle = backdrop;
+  context.fillRect(0, 0, 440, 440);
+  context.fillStyle = "#ffffffa0";
+  context.beginPath();
+  context.arc(220, 216, 138, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = "#087c70";
+  context.beginPath();
+  context.arc(220, 171, 48, 0, Math.PI * 2);
+  context.fill();
+  context.beginPath();
+  context.ellipse(220, 294, 94, 60, 0, Math.PI, Math.PI * 2);
+  context.fill();
+  return canvas;
+}
+
+function demoPredictions() {
+  const values = state.demoRuns++ % 2 ? [.58, .24, .09, .06, .03] : [.9134, .0416, .025, .013, .007];
+  return state.labels.slice(0, 5).map((label, index) => ({ label, prob: values[index] }));
+}
+
+function cameraFrame() {
+  if (!video.videoWidth || !video.videoHeight) throw new Error("המצלמה עדיין לא מוכנה לצילום.");
+  const frame = document.createElement("canvas");
+  frame.width = video.videoWidth;
+  frame.height = video.videoHeight;
+  frame.getContext("2d").drawImage(video, 0, 0);
+  return frame;
+}
+
+// The square shown and saved in the UI represents the same center crop.
+// FaceApp receives the unprocessed image or original video frame.
+function resultPhoto(source) {
+  const width = source.naturalWidth || source.width;
+  const height = source.naturalHeight || source.height;
+  const side = Math.min(width, height);
+  const photo = document.createElement("canvas");
+  photo.width = photo.height = Math.min(960, side);
+  photo.getContext("2d").drawImage(source, (width - side) / 2, (height - side) / 2, side, side, 0, 0, photo.width, photo.height);
+  return new Promise((resolve, reject) => {
+    photo.toBlob(blob => blob ? resolve(blob) : reject(new Error("לא הצלחנו להכין את התמונה.")), "image/jpeg", .92);
+  });
+}
+
+async function identify(getSource) {
+  if (state.busy || (!state.demo && state.model !== "ready")) return;
+  notify();
+  stopAutomatic();
+  state.busy = true;
+  renderCamera();
+  try {
+    const source = await getSource();
+    const predictions = state.demo ? demoPredictions() : await state.api.predict(source);
+    if (!predictions.length || predictions.some(item => !item.label || !Number.isFinite(item.prob))) {
+      throw new Error("לא התקבלה תוצאה תקינה מהמודל.");
+    }
+    const photo = await resultPhoto(source);
+    setResult({ photo, predictions, date: Date.now(), demo: state.demo });
+    state.resultBack = "camera";
+    showScreen("result");
+    byId("result-heading").tabIndex = -1;
+    byId("result-heading").focus();
+  } catch (error) {
+    notify("לא הצלחנו לזהות את התמונה. אפשר לנסות שוב.", true);
+    console.warn(error);
+  } finally {
+    state.busy = false;
+    renderCamera();
+    if (state.screen === "camera" && state.mode === "auto") void startAutomatic();
+  }
+}
+
+async function readFile() {
+  const file = fileInput.files[0];
+  fileInput.value = "";
+  if (!file || state.busy) return;
+  const url = URL.createObjectURL(file);
+  state.pendingImage = url;
+  try {
+    await identify(() => new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("לא ניתן לפתוח את התמונה."));
+      image.src = url;
+    }));
+  } finally {
+    state.pendingImage = "";
+    URL.revokeObjectURL(url);
+    renderCamera();
+  }
+}
+
+function openCamera() {
+  setResult(null);
+  showScreen("camera");
+  if (!state.demo && state.model === "ready") void startCamera();
+  if (state.demo && state.mode === "auto") void startAutomatic();
+}
+
+function toggleDemo() {
+  stopCamera();
+  state.demo = !state.demo;
+  state.mode = "manual";
+  if (state.demo && !state.demoImage) state.demoImage = demoCanvas().toDataURL();
+  openCamera();
+}
+
+function primaryAction() {
+  if (state.demo) return identify(demoCanvas);
+  if (state.model === "failed") return loadModel();
+  if (state.camera === "ready") return identify(cameraFrame);
+  return startCamera();
+}
+
+const testModeResult = byId("result-test-mode");
+const faceTasks = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21";
+const faceAsset = "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite";
+let detectorPromise;
+let automaticTimer;
+let automaticGeneration = 0;
+let historyDb;
+let historyItems = [];
+let historyUrls = [];
+let historyRequestId = 0;
+const dateFormat = new Intl.DateTimeFormat("he", { dateStyle: "short", timeStyle: "short" });
+
+function stopAutomatic() {
+  automaticGeneration++;
+  clearTimeout(automaticTimer);
+}
+
+function automaticActive(generation) {
+  return generation === automaticGeneration && state.mode === "auto" && state.screen === "camera" &&
+    !state.busy && !document.hidden && (state.demo || state.camera === "ready");
+}
+
+async function createFaceProbe() {
+  let native;
+  if (typeof window.FaceDetector === "function") {
+    try {
+      native = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 2 });
+    } catch {
+      // The browser may advertise the interface without an available implementation.
+    }
+  }
+  let detector;
+  return async source => {
+    if (native) {
+      try {
+        return (await native.detect(source)).map(face => face.boundingBox);
+      } catch {
+        native = null;
+      }
+    }
+    if (!detector) {
+      const { FaceDetector, FilesetResolver } = await import(faceTasks + "/vision_bundle.mjs");
+      const vision = await FilesetResolver.forVisionTasks(faceTasks + "/wasm");
+      detector = await FaceDetector.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: faceAsset, delegate: "CPU" },
+        runningMode: "VIDEO",
+      });
+    }
+    return detector.detectForVideo(source, performance.now()).detections.map(({ boundingBox }) => ({
+      x: boundingBox.originX, y: boundingBox.originY,
+      width: boundingBox.width, height: boundingBox.height,
+    }));
+  };
+}
+
+function insideGuide(box, width, height) {
+  const side = Math.min(width, height);
+  const inset = side * .14;
+  const x = (width - side) / 2 + inset;
+  const y = (height - side) / 2 + inset;
+  return box.x >= x && box.y >= y &&
+    box.x + box.width <= x + side - 2 * inset && box.y + box.height <= y + side - 2 * inset;
+}
+
+function approximatelyStill(first, current, side) {
+  const centerX = box => box.x + box.width / 2;
+  const centerY = box => box.y + box.height / 2;
+  const movement = Math.hypot(centerX(first) - centerX(current), centerY(first) - centerY(current));
+  return movement < side * .05 && Math.abs(first.width - current.width) < side * .08;
+}
+
+async function startAutomatic() {
+  stopAutomatic();
+  const generation = automaticGeneration;
+  if (!automaticActive(generation)) return;
+  const caption = byId("camera-caption");
+  if (state.demo) {
+    caption.textContent = "ההדגמה תצלם אוטומטית בעוד רגע.";
+    automaticTimer = setTimeout(() => {
+      if (automaticActive(generation)) void identify(demoCanvas);
+    }, 1050);
+    return;
+  }
+
+  caption.textContent = "מכין זיהוי פנים לצילום האוטומטי…";
+  detectorPromise ||= createFaceProbe();
+  const probe = await detectorPromise;
+  let anchor;
+  let since;
+  let lastFrame = -1;
+  const sample = async () => {
+    if (!automaticActive(generation)) return;
+    try {
+      if (video.readyState >= 2 && video.currentTime !== lastFrame) {
+        lastFrame = video.currentTime;
+        const faces = await probe(video);
+        if (!automaticActive(generation)) return;
+        const face = faces.length === 1 ? faces[0] : null;
+        const side = Math.min(video.videoWidth, video.videoHeight);
+        const now = performance.now();
+        if (face && insideGuide(face, video.videoWidth, video.videoHeight)) {
+          if (!anchor || !approximatelyStill(anchor, face, side)) {
+            anchor = face;
+            since = now;
+          }
+          caption.textContent = "החזיקו לרגע…";
+          if (now - since >= 1000) {
+            void identify(cameraFrame);
+            return;
+          }
+        } else {
+          anchor = null;
+          caption.textContent = faces.length > 1 ? "השאירו אדם אחד בתוך המסגרת." : "הכניסו פנים למסגרת והחזיקו לרגע.";
+        }
+      }
+      automaticTimer = setTimeout(sample, 175);
+    } catch (error) {
+      if (!automaticActive(generation)) return;
+      detectorPromise = null;
+      setMode("manual");
+      notify("הצילום האוטומטי אינו זמין כרגע. אפשר לצלם בלחיצה.", true);
+      console.warn(error);
+    }
+  };
+  void sample();
+}
+
+function setMode(mode) {
+  stopAutomatic();
+  state.mode = mode;
+  notify();
+  renderCamera();
+  if (mode === "auto") void startAutomatic();
+}
+
+function openDatabase() {
+  historyDb ||= new Promise((resolve, reject) => {
+    const request = indexedDB.open("face-app", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("photos", { keyPath: "id", autoIncrement: true });
+    request.onsuccess = () => {
+      const database = request.result;
+      database.onversionchange = () => { database.close(); historyDb = null; };
+      resolve(database);
+    };
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("ההיסטוריה פתוחה בגרסה אחרת של האפליקציה."));
+  }).catch(error => {
+    historyDb = null;
+    throw error;
+  });
+  return historyDb;
+}
+
+async function updateDatabase(mode, operation) {
+  const database = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction("photos", mode);
+    const request = operation(transaction.objectStore("photos"));
+    transaction.oncomplete = () => resolve(request.result);
+    transaction.onabort = () => reject(request.error || transaction.error);
+  });
+}
+
+function releaseHistoryPhotos() {
+  for (const url of historyUrls) URL.revokeObjectURL(url);
+  historyUrls = [];
+}
+
+async function renderHistory() {
+  const requestId = ++historyRequestId;
+  const list = byId("history-list");
+  const empty = byId("history-empty");
+  list.replaceChildren();
+  releaseHistoryPhotos();
+  empty.hidden = true;
+  byId("history-loading").hidden = false;
+  try {
+    const records = await updateDatabase("readonly", photos => photos.getAll());
+    if (requestId !== historyRequestId || state.screen !== "history") return;
+    historyItems = records.sort((a, b) => b.date - a.date);
+    empty.hidden = historyItems.length > 0;
+    const rows = document.createDocumentFragment();
+    for (const item of historyItems) {
+      const li = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "history-item";
+      button.dataset.action = "history-item";
+      button.dataset.id = String(item.id);
+      const image = document.createElement("img");
+      image.alt = "";
+      image.src = URL.createObjectURL(item.photo);
+      historyUrls.push(image.src);
+
+      const info = document.createElement("span");
+      info.className = "item-info";
+      const name = document.createElement("strong");
+      const top = item.predictions[0];
+      name.textContent = top.label;
+      const time = document.createElement("small");
+      time.className = "muted";
+      time.textContent = dateFormat.format(item.date);
+      info.append(name, time);
+      if (item.demo) {
+        const badge = document.createElement("small");
+        badge.textContent = "הדגמה";
+        info.append(badge);
+      }
+      const confidence = document.createElement("bdi");
+      confidence.textContent = percentage.format(top.prob);
+      button.append(image, info, confidence);
+      li.append(button);
+      rows.append(li);
+    }
+    list.append(rows);
+  } catch (error) {
+    if (requestId === historyRequestId && state.screen === "history") {
+      notify("לא הצלחנו לפתוח את ההיסטוריה המקומית.", true);
+      console.warn(error);
+    }
+  } finally {
+    if (requestId === historyRequestId) byId("history-loading").hidden = true;
+  }
+}
+
+let saving = false;
+async function saveToHistory() {
+  const item = state.result;
+  if (!item || item.id || saving) return;
+  saving = true;
+  renderResult();
+  try {
+    item.id = await updateDatabase("readwrite", photos => photos.add(item));
+    if (state.screen === "result" && state.result === item) notify("התמונה נשמרה להיסטוריה.");
+  } catch (error) {
+    if (state.screen === "result" && state.result === item) notify("שמירת התמונה נכשלה. אפשר לנסות שוב.", true);
+    console.warn(error);
+  } finally {
+    saving = false;
+    if (state.screen === "result") renderResult();
+  }
+}
+
+function downloadPhoto() {
+  if (!state.result) return;
+  const url = URL.createObjectURL(state.result.photo);
+  const link = document.createElement("a");
+  link.href = url;
+  const stamp = new Date(state.result.date).toISOString().replace(/[:.]/g, "-");
+  link.download = "face-app-" + stamp + ".jpg";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+let removing = false;
+async function deleteHistoryItem() {
+  const item = state.result;
+  if (!item?.id || removing) return;
+  removing = true;
+  const dialog = byId("delete-dialog");
+  const button = dialog.querySelector('[data-action="delete"]');
+  button.disabled = true;
+  try {
+    await updateDatabase("readwrite", photos => photos.delete(item.id));
+    if (state.historyBack.result?.id === item.id) delete state.historyBack.result.id;
+    dialog.close();
+    setResult(null);
+    showScreen("history");
+    notify("התמונה הוסרה מההיסטוריה.");
+  } catch (error) {
+    dialog.close();
+    notify("לא הצלחנו להסיר את התמונה. אפשר לנסות שוב.", true);
+    console.warn(error);
+  } finally {
+    removing = false;
+    button.disabled = false;
+  }
+}
+
+const actions = {
+  capture: primaryAction,
+  pick: () => fileInput.click(),
+  demo: toggleDemo,
+  manual: () => setMode("manual"),
+  auto: () => setMode("auto"),
+  "switch-camera": () => {
+    stopCamera();
+    state.facing = state.facing === "user" ? "environment" : "user";
+    return startCamera();
+  },
+  retake: openCamera,
+  history: () => {
+    if (state.busy || state.screen === "history") return;
+    state.historyBack = { screen: state.screen, result: state.result, resultBack: state.resultBack };
+    showScreen("history");
+  },
+  "history-item": button => {
+    const item = historyItems.find(entry => String(entry.id) === button.dataset.id);
+    if (!item) return;
+    setResult(item);
+    state.resultBack = "history";
+    showScreen("result");
+  },
+  save: saveToHistory,
+  download: downloadPhoto,
+  "confirm-delete": () => byId("delete-dialog").showModal(),
+  "cancel-delete": () => byId("delete-dialog").close(),
+  delete: deleteHistoryItem,
+  back: () => {
+    if (state.screen === "result" && state.resultBack === "history") {
+      setResult(null);
+      showScreen("history");
+    } else if (state.screen === "history" && state.historyBack.screen === "result" && state.historyBack.result) {
+      setResult(state.historyBack.result);
+      state.resultBack = state.historyBack.resultBack;
+      showScreen("result");
+    } else {
+      openCamera();
+    }
+  },
+};
+
+document.addEventListener("click", event => {
+  const button = event.target.closest("[data-action]");
+  const action = button?.dataset.action;
+  if (action && !button.disabled && Object.hasOwn(actions, action)) actions[action](button);
+});
+fileInput.addEventListener("change", readFile);
+for (const toggle of [testMode, testModeResult]) {
+  toggle.addEventListener("change", () => {
+    testMode.checked = testModeResult.checked = toggle.checked;
+    renderProbabilities();
+  });
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopAutomatic();
+  else if (state.mode === "auto") void startAutomatic();
+});
+window.addEventListener("pagehide", stopCamera);
+window.addEventListener("pageshow", event => {
+  if (event.persisted) void startCamera();
+});
+
+void loadModel();
+</script>
+</body>
+</html>
